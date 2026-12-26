@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Signal • Whop opportunity analyser</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#172d27;background:#f6f7f1;font:15px/1.5 system-ui}header,main{max-width:960px;margin:auto;padding:24px}header{display:flex;align-items:center;gap:10px;font-size:22px;letter-spacing:-1px}header span{margin-left:auto;font:13px system-ui;letter-spacing:0}svg{vertical-align:middle}main{max-width:800px;padding-top:8vh}h1{font-size:clamp(36px,6vw,64px);line-height:1.05;letter-spacing:-.055em;margin:16px 0}p,small,header span{color:#596a62}small{display:block}article,form{padding:24px;border:1px solid #dee3da;background:white;border-radius:20px;margin:28px 0;box-shadow:0 8px 25px #18352c06}input,button,textarea{font:inherit;padding:13px;border:1px solid #d3dbd3;border-radius:10px;width:100%;min-width:0}button,summary{cursor:pointer;font-weight:600}button{background:#164d3b;color:white;width:auto;padding:13px 26px}button:disabled{opacity:.55;cursor:default}div,label{display:flex;align-items:center;gap:12px}label{justify-content:space-between;margin:8px 0}label input{width:84px;padding:6px}details{border-top:1px solid #e6ebe4;padding:15px 0}form details:first-of-type{margin-top:20px}summary{color:#254c40}em{font:600 12px monospace;letter-spacing:1px;color:#28755a}b{float:right}progress{width:100%;accent-color:#288461;height:9px}a{color:#17694e;overflow-wrap:anywhere}#status{color:#984522}h2{letter-spacing:-.04em}#score{font-size:42px}form+small{text-align:center} @media(max-width:570px){div{align-items:stretch;flex-direction:column}article,form{padding:16px}main{padding:32px 16px}}
+</style>
+<header><svg width="34" height="34" viewBox="0 0 34 34"><rect width="34" height="34" rx="10" fill="#164d3b"/><path d="M8 24V18M14 24V11M20 24V15M26 24V7" stroke="#c3ef86" stroke-width="3"/></svg><strong>Signal</strong><span>Whop Trends analyser</span></header>
+<main>
+<section id="intro">
+<em>BUSINESS OPPORTUNITY BRIEF</em>
+<h1>Is this market<br>worth entering?</h1>
+<p>Evaluate a Whop niche across eight factors using the last 30 days of sales and the previous 30 days.</p>
+</section>
+<form>
+<label for="query">Industry or Whop Trends URL</label>
+<div><input id="query" required maxlength="250" placeholder="e.g. Marketing Agency"><button>Execute ↗</button></div>
+<small>Try Options Trading or enter product:algo_trading_program for a product category.</small>
+<details><summary>Evaluation weights <b id="total"></b></summary><section id="weights"></section><small>Weights automatically scale to 100%.</small></details>
+<details><summary>Founder profile · optional</summary><textarea id="profile" maxlength="400" placeholder="Budget, skills, hours per week and team size"></textarea><small>Default assumption is one founder with basic no-code skills, $1,000 and 10 hours per week. Profile details are shared with OpenAI when research is enabled.</small></details>
+<section role="status" id="status"></section>
+</form>
+<small>Whop Trends · USD · Heuristic scores for validation</small>
+<section id="report"></section>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+const defaults=[15,10,10,15,15,15,10,10]
+const fields=['Market demand','Market growth','Customer growth','Market size','Competition','Willingness to pay','Customer retention','Execution feasibility'].map((name,i)=>{
+ const label=document.createElement('label')
+ label.textContent=name
+ const input=document.createElement('input')
+ Object.assign(input,{type:'number',min:0,max:100,value:defaults[i],required:true})
+ label.append(input)
+ $('weights').append(label)
+ return input
+})
+const values=()=>fields.map(input=>input.valueAsNumber)
+const form=document.querySelector('form')
+form.oninput=()=>{
+ const sum=values().reduce((a,b)=>a+b)
+ $('total').textContent=sum>0?sum+' → 100%':'Set weights'
+}
+form.oninput()
+function add(parent,tag,text){
+ const el=document.createElement(tag)
+ el.textContent=text
+ parent.append(el)
+ return el
+}
+function link(parent,url,label){
+ const a=add(parent,'a',label)
+ a.href=url
+ a.target='_blank'
+ a.rel='noopener noreferrer'
+}
+const notes=['Payment volume and buyer count measure sales activity.','Gross revenue compared with the preceding period.','Paying buyers compared with the preceding period.','Whop sales alone cannot establish addressable demand.','More buyers per seller, stronger median sales and faster relative buyer growth favour entry.','Order value reflects demonstrated spend.','Repeat payments are a proxy only. Subscription renewal is unknown.','Resource fit depends on the founder profile.']
+function render(r){
+ const box=add($('report'),'article','')
+ add(box,'em','PROVISIONAL · '+r.confidence.toUpperCase()+' CONFIDENCE')
+ add(box,'h2',r.category)
+ add(box,'p',r.ai.overview||'Web research unavailable. Buyer profile and business model are unverified.')
+ add(box,'strong',(r.score??'—')+' / 100').id='score'
+ add(box,'h2',r.verdict)
+ add(box,'p',r.coverage.toFixed(1)+'% of requested weight scored. Missing factors are excluded. Partial factors use available indicators only.')
+ link(box,r.source,'Whop Trends · '+(r.date||'30 days'))
+ add(box,'h3','Positive signals')
+ const wins=r.factors.filter(f=>f.score>=70)
+ add(box,'p',wins.map(f=>f.name+' '+f.score).join(' · ')||'No scored factor reached 70.')
+ add(box,'h3','Risks and next step')
+ add(box,'p',r.ai.risk||'External market conditions and execution costs need verification.')
+ add(box,'p',r.ai.next||'Interview five recent buyers and test a paid pilot before building.')
+ add(box,'small','Founder assumptions · '+r.founder)
+ add(box,'h3','Eight-factor breakdown')
+ r.factors.forEach((f,i)=>{
+ const d=add(box,'details','')
+ const s=add(d,'summary',f.name)
+ add(s,'b',f.score??'Unscored')
+ if(f.score!==null) Object.assign(add(s,'progress',''),{max:100,value:f.score})
+ add(s,'small',Object.entries(f.metrics).slice(0,2).map(([k,v])=>k+' '+v.toLocaleString()).join(' · ')||f.evidence[0]?.text||'Insufficient evidence')
+ add(d,'p',notes[i])
+ add(d,'small','Weight '+f.weight.toFixed(1)+'% · Effective '+f.effective.toFixed(1)+'% · '+f.confidence+' confidence')
+ for(const [key,v] of Object.entries(f.metrics)) add(d,'p',key+' · '+v.toLocaleString())
+ if(i<7) link(d,r.source,'Whop data ↗')
+ for(const item of f.evidence){
+ add(d,'p','AI interpretation · '+item.text)
+ link(d,item.url,new URL(item.url).hostname)
+ }
+ add(d,'p','Evidence gaps to check · '+f.missing.join(', '))
+ })
+ add(box,'small','Scores are heuristics. Growth and ratios are calculated from Whop figures. Web findings and recommendations are AI interpretations.')
+ add(box,'button','Detailed Execution · Coming soon').disabled=true
+ box.scrollIntoView()
+}
+form.onsubmit=async event=>{
+ event.preventDefault()
+ $('report').replaceChildren()
+ const button=form.querySelector('button')
+ button.disabled=true
+ $('status').textContent='Checking Whop sales and researching the market…'
+ try{
+ const response=await fetch('/analyse',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:$('query').value,weights:values(),founder:$('profile').value})})
+ const data=await response.json()
+ if(!response.ok) throw Error(data.error)
+ $('status').textContent=''
+ render(data)
+ }catch(error){$('status').textContent=error.message}
+ finally{button.disabled=false}
+}
+</script></html>
